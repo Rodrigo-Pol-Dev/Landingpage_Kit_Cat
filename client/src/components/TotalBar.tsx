@@ -29,14 +29,16 @@ export default function TotalBar({
   const finalTotal = grandTotal !== undefined ? grandTotal : (freight !== null ? planPrice + freight : planPrice);
 
   // Debug log
-  console.log('TotalBar props:', {
+  console.log('TotalBar state:', {
     selectedPlan: selectedPlan?.name,
     planPrice,
     freight,
     grandTotal,
     finalTotal,
     freightMeta,
-    loading
+    loading,
+    freightNotNull: freight !== null,
+    freightMetaExists: freightMeta !== null
   });
 
   return (

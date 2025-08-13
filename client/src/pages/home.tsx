@@ -71,21 +71,25 @@ export default function Home() {
       const result = await response.json();
       
       if (result.ok) {
-        setFreight(result.price);
-        setFreightMeta({
+        const freightValue = parseFloat(result.price);
+        const metaData = {
           provider: result.provider,
           distanceKm: result.distanceKm,
           etaMin: result.etaMin
+        };
+        
+        setFreight(freightValue);
+        setFreightMeta(metaData);
+        
+        console.log('Frete calculado e setado:', {
+          freight: freightValue,
+          meta: metaData
         });
         
-        console.log('Frete calculado:', {
-          freight: result.price,
-          meta: {
-            provider: result.provider,
-            distanceKm: result.distanceKm,
-            etaMin: result.etaMin
-          }
-        });
+        // Forçar re-render após um pequeno delay
+        setTimeout(() => {
+          console.log('Estado após update:', { freight, freightMeta });
+        }, 100);
         
         toast({
           title: "Frete calculado!",
@@ -127,18 +131,19 @@ export default function Home() {
       return;
     }
 
-    // etapa 5: criar sessão do Stripe
-    console.log('Dados completos para pagamento:', {
+    // Salvar dados no localStorage para a página de checkout
+    const checkoutData = {
       plan: selectedPlan,
       address: addressData,
       freight: freight,
+      freightMeta: freightMeta,
       total: grandTotal
-    });
+    };
     
-    toast({
-      title: "Próxima etapa",
-      description: "Na etapa 5 será implementada a integração com Stripe para pagamento.",
-    });
+    localStorage.setItem('checkout-data', JSON.stringify(checkoutData));
+    
+    // Navegar para página de checkout
+    window.location.href = '/checkout';
   };
 
   return (
