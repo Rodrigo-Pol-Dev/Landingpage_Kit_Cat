@@ -63,9 +63,9 @@ The application includes a basic user management system:
 - **Database Migrations**: Drizzle Kit for schema changes
 - **Hot Reloading**: Full-stack hot reloading in development
 
-# Recent Changes (Etapa 2 - Landing Page UI)
+# Recent Changes
 
-## Landing Page Implementation (Completed)
+## Landing Page Implementation (Completed - Etapa 2)
 - **Date**: August 13, 2025
 - **Implementation**: Mobile-first responsive landing page with multi-step checkout flow
 - **Components Created**:
@@ -80,7 +80,7 @@ The application includes a basic user management system:
   - Visual feedback for selected plans and progress tracking
   - Stripe integration preparation for payment processing
 
-## Address Form Implementation (Completed)
+## Address Form Implementation (Completed - Etapa 3)
 - **Date**: August 13, 2025
 - **Implementation**: Complete Brazilian address form with validation and ViaCEP integration
 - **Libraries Created**:
@@ -98,6 +98,30 @@ The application includes a basic user management system:
   - Auto-save functionality prevents data loss
   - Clear visual feedback for validation states
   - TotalBar button enables only when address is complete and valid
+
+## Shipping Calculator Implementation (Completed - Etapa 4)
+- **Date**: August 13, 2025
+- **Implementation**: Complete shipping calculation system using external delivery platform APIs
+- **Architecture**: 
+  - Simplified to use external delivery platform APIs instead of internal calculation
+  - No need for local geocoding, route calculation, or environment variables
+  - Clean separation between UI and delivery platform integration
+- **Backend Created**:
+  - `server/delivery/index.ts`: Main delivery quotation logic with external platform integration
+  - `server/routes.ts`: Added `/api/shipping/quote` endpoint with validation
+  - Platform-agnostic architecture ready for any delivery service API
+- **Frontend Features**:
+  - Enhanced `TotalBar.tsx` with freight display, loading states, and provider metadata
+  - Updated `home.tsx` with freight calculation flow and error handling
+  - Real-time freight calculation with toast notifications
+  - Visual freight metadata showing distance, ETA, and provider type
+- **User Experience**:
+  - "Calcular frete" button appears after valid address
+  - Loading spinner during calculation
+  - Success toast with freight details (provider, distance, price)
+  - Error handling for out-of-radius and service issues
+  - "Ir para pagamento" button enabled after freight calculation
+- **Integration Ready**: Structure prepared for real delivery platform APIs (Uber Flash, Loggi, etc.)
 
 # External Dependencies
 

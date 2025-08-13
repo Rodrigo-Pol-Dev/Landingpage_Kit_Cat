@@ -1,0 +1,243 @@
+Etapa 4: Cálculo de Frete (Uber Flash) + Fallback por Distância
+Objetivo
+Calcular o frete a partir do endereço válido do cliente. Tentar usar Uber Flash (Uber Direct) se as credenciais estiverem presentes; se não, usar fallback baseado em distância por rota + tabela de preço definida em env. Atualizar a UI para exibir Frete e Total na TotalBar.
+
+1) Variáveis de ambiente (adicionar no painel de Secrets)
+Crie estas envs (sem valores hardcoded no repo):
+
+makefile
+Copiar
+Editar
+# Endereço/coord do ponto de estoque (origem)
+WAREHOUSE_LAT=
+WAREHOUSE_LNG=
+
+# Limite operacional (em km)
+DELIVERY_RADIUS_KM=8
+
+# Tabela de preço fallback (R$)
+FRETE_BASE=6.90
+FRETE_POR_KM=2.20
+FRETE_MINIMO=12.90
+FRETE_TAXA_FIXA=0.00
+
+# (Opcional) Uber Direct / Flash — use quando tiver parceria
+UBER_CLIENT_ID=
+UBER_CLIENT_SECRET=
+UBER_SCOPE=direct.bearer
+UBER_BASE_URL=https://api.uber.com
+UBER_MERCHANT_ID=
+
+# Distância por rota (OpenRouteService) — free tier
+ORS_API_KEY=
+Observação: se UBER_CLIENT_ID e UBER_CLIENT_SECRET existirem, usamos Uber; caso contrário, seguimos no fallback.
+
+2) Tipos e utilitários
+Criar src/lib/geo.ts:
+
+Funções:
+
+geocodeAddress(addr: Address): Promise<{lat:number; lng:number} | null>
+
+Usar Nominatim (OSM) para geocodificar: construir string com street, number, district, city, state, Brazil.
+
+Respeitar rate-limit (pequeno await new Promise(r=>setTimeout(r,300))).
+
+routeDistanceKm(originLatLng, destLatLng): Promise<number>
+
+Chamar OpenRouteService https://api.openrouteservice.org/v2/directions/driving-car?api_key=...&start=lng,lat&end=lng,lat.
+
+Converter metros → km (2 casas).
+
+isWithinRadius(distanceKm: number, maxKm: number): boolean.
+
+Criar src/lib/freight.ts:
+
+priceByTable(distanceKm: number, table: {base:number; perKm:number; minimo:number; taxaFixa:number}): number
+
+Arredondar para 2 casas decimais e aplicar mínimo: max(minimo, base + perKm*distance + taxaFixa).
+
+3) Camada de provedor (Uber + Fallback)
+Criar src/server/delivery/uberFlash.ts:
+
+getUberToken() — OAuth client_credentials (se variáveis estiverem presentes).
+
+quoteUberFlash({origin, destination}): Promise<{price:number; distanceKm:number; etaMin:number}>
+
+Observação: se não houver credenciais, lançar erro específico UBER_DISABLED.
+
+(Quando disponível: usar endpoints do Uber Direct para delivery quote; por ora deixar a estrutura pronta e retornar UBER_DISABLED se faltar credencial.)
+
+Criar src/server/delivery/fallback.ts:
+
+quoteFallback({origin, destination, table}): Promise<{price:number; distanceKm:number; etaMin:number}>
+
+Calcula rota com ORS → distanceKm.
+
+Se distanceKm > DELIVERY_RADIUS_KM → retornar erro OUT_OF_RADIUS.
+
+price = priceByTable(distanceKm, table)
+
+etaMin = Math.max(10, Math.round(distanceKm * 4)) (estimativa simples).
+
+Criar src/server/delivery/index.ts:
+
+export async function quoteDelivery(address: Address):
+
+Geocodificar destino (geocodeAddress).
+
+Montar origem pelas envs WAREHOUSE_LAT/LNG.
+
+Se Uber credenciado → tentar quoteUberFlash.
+
+Se UBER_DISABLED ou falhar → cair no fallback.
+
+Retornar { provider: 'uber_flash' | 'fallback', distanceKm, etaMin, price }.
+
+4) API route
+Criar src/app/api/shipping/quote/route.ts (POST):
+
+Recebe { address, plan } (o plan é opcional aqui; usaremos só para compor total depois).
+
+Valida address com addressSchema.
+
+Chama quoteDelivery(address).
+
+Retorna:
+
+json
+Copiar
+Editar
+{
+  "ok": true,
+  "provider": "uber_flash" | "fallback",
+  "distanceKm": 3.4,
+  "etaMin": 14,
+  "price": 18.90,
+  "currency": "BRL"
+}
+Em erro:
+
+OUT_OF_RADIUS → { ok:false, code:'OUT_OF_RADIUS', message:'Fora da área de 8 km' }
+
+Demais → { ok:false, code:'UNAVAILABLE', message:'Serviço indisponível no momento' }
+
+5) UI — integrar com a página
+Atualizar src/app/page.tsx:
+
+Estados adicionais:
+
+ts
+Copiar
+Editar
+const [freight, setFreight] = useState<number | null>(null);
+const [freightMeta, setFreightMeta] = useState<{provider:string; distanceKm:number; etaMin:number} | null>(null);
+const [loadingQuote, setLoadingQuote] = useState(false);
+const productTotal = selectedPlan?.price ?? 0;
+const grandTotal = freight != null ? (productTotal + freight) : productTotal;
+Na TotalBar, passar freight e grandTotal.
+
+No onContinue da TotalBar (quando addressValid for true):
+
+Se não houver freight ainda, chamar quote() antes:
+
+ts
+Copiar
+Editar
+async function quote() {
+  if (!addressData || !selectedPlan) return;
+  setLoadingQuote(true);
+  try {
+    const res = await fetch('/api/shipping/quote', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ address: addressData, plan: selectedPlan }),
+    }).then(r => r.json());
+    if (res.ok) {
+      setFreight(res.price);
+      setFreightMeta({ provider: res.provider, distanceKm: res.distanceKm, etaMin: res.etaMin });
+    } else {
+      alert(res.code === 'OUT_OF_RADIUS' ? 'Endereço fora da área de 8 km.' : 'Não foi possível calcular o frete agora.');
+    }
+  } finally {
+    setLoadingQuote(false);
+  }
+}
+Após quote() com sucesso, não vamos para o Stripe ainda (isso é a próxima etapa). Apenas mostre o valor e mantenha o botão como “Ir para pagamento” (habilitaremos a navegação na etapa 5).
+
+Atualizar src/components/TotalBar.tsx para receber:
+
+ts
+Copiar
+Editar
+type Props = {
+  selectedPlan?: { id:string; name:string; price:number };
+  addressValid?: boolean;
+  freight?: number | null;
+  grandTotal?: number;
+  loading?: boolean;
+  onContinue?: () => void;
+}
+Render:
+
+Linha 1: Plano: nome + R$ {price}
+
+Linha 2: Frete: — (antes de cotar) ou R$ {freight.toFixed(2)}
+
+Linha 3: Total: — (antes de cotar) ou R$ {grandTotal.toFixed(2)}
+
+Botão:
+
+label dinâmico:
+
+se !freight → “Calcular frete”
+
+se freight → “Ir para pagamento”
+
+disabled={!addressValid || loading}
+
+mostrar spinner simples quando loading for true.
+
+UX extra:
+
+Mostrar um chip discreto com o provider (Uber ou Fallback), distância e ETA ao lado do valor do frete.
+
+6) Regras de negócio
+Raio máximo: se distanceKm > DELIVERY_RADIUS_KM, bloquear com OUT_OF_RADIUS.
+
+Formatação: sempre BRL com 2 casas (usar toFixed(2) neste passo).
+
+Privacidade: nunca logar dados pessoais no servidor em produção.
+
+Critérios de Aceite
+Com endereço válido + plano selecionado:
+
+Clicar no botão da TotalBar calcula o frete e preenche: Frete e Total.
+
+Se fora do raio de 8 km → mensagem clara e frete não é definido.
+
+Mostrar provider + distância (km) + ETA (min).
+
+Se envs Uber faltarem, usar fallback automaticamente (sem quebrar).
+
+Nenhum segredo fica no repo; tudo via Secrets.
+
+Arquivos criados/alterados
+Novo src/lib/geo.ts
+
+Novo src/lib/freight.ts
+
+Novo src/server/delivery/uberFlash.ts
+
+Novo src/server/delivery/fallback.ts
+
+Novo src/server/delivery/index.ts
+
+Novo src/app/api/shipping/quote/route.ts
+
+Alterado src/app/page.tsx
+
+Alterado src/components/TotalBar.tsx
+
+Notas sobre Uber Flash (oficial)
+A API pública direta do Uber Flash geralmente requer conta/credenciamento (Uber Direct). Quando você tiver as chaves, basta implementar dentro de quoteUberFlash o fluxo de auth e /v1/deliveries/quotes (ou endpoint vigente) e pronto — a UI e o contrato da nossa API não mudam.

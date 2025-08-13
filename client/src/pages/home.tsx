@@ -7,16 +7,27 @@ import PriceSelector, { type Plan } from "@/components/PriceSelector";
 import AddressSection from "@/components/AddressSection";
 import TotalBar from "@/components/TotalBar";
 import type { Address } from "@/lib/address";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Home() {
   const { theme, toggleTheme } = useTheme();
+  const { toast } = useToast();
   const [selectedPlan, setSelectedPlan] = useState<Plan>();
   const [addressValid, setAddressValid] = useState(false);
   const [addressData, setAddressData] = useState<Address | null>(null);
+  const [freight, setFreight] = useState<number | null>(null);
+  const [freightMeta, setFreightMeta] = useState<{provider: string; distanceKm: number; etaMin: number} | null>(null);
+  const [loadingQuote, setLoadingQuote] = useState(false);
   const addressSectionRef = useRef<HTMLDivElement>(null);
+
+  const productTotal = selectedPlan?.price ?? 0;
+  const grandTotal = freight != null ? (productTotal + freight) : productTotal;
 
   const handlePlanSelect = (plan: Plan) => {
     setSelectedPlan(plan);
+    // Reset freight when plan changes
+    setFreight(null);
+    setFreightMeta(null);
     
     // Scroll suave até a seção de endereço
     setTimeout(() => {
@@ -32,13 +43,93 @@ export default function Home() {
   const handleAddressValidChange = (isValid: boolean, data?: Address) => {
     setAddressValid(isValid);
     setAddressData(isValid ? (data ?? null) : null);
+    
+    // Reset freight when address changes
+    if (freight !== null) {
+      setFreight(null);
+      setFreightMeta(null);
+    }
   };
 
-  const handleContinueToPayment = () => {
-    if (addressValid && addressData) {
-      console.log('Endereço válido:', addressData);
-      // etapa 5: criar sessão do Stripe
+  const quote = async () => {
+    if (!addressData || !selectedPlan) return;
+    
+    setLoadingQuote(true);
+    
+    try {
+      const response = await fetch('/api/shipping/quote', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ 
+          address: addressData, 
+          plan: selectedPlan 
+        })
+      });
+      
+      const result = await response.json();
+      
+      if (result.ok) {
+        setFreight(result.price);
+        setFreightMeta({
+          provider: result.provider,
+          distanceKm: result.distanceKm,
+          etaMin: result.etaMin
+        });
+        
+        toast({
+          title: "Frete calculado!",
+          description: `${result.provider === 'uber_flash' ? 'Uber Flash' : 'Entrega'} • ${result.distanceKm.toFixed(1)}km • R$ ${result.price.toFixed(2).replace('.', ',')}`,
+        });
+      } else {
+        const errorMessages: Record<string, string> = {
+          'OUT_OF_RADIUS': `Endereço fora da área de entrega. Atendemos em um raio limitado.`,
+          'GEOCODING_FAILED': 'Não foi possível localizar o endereço. Verifique se está correto.',
+          'UNAVAILABLE': 'Serviço de entrega temporariamente indisponível.',
+        };
+        
+        const message = errorMessages[result.code] || result.message || 'Erro ao calcular frete';
+        
+        toast({
+          title: "Erro no cálculo do frete",
+          description: message,
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      console.error('Erro ao calcular frete:', error);
+      toast({
+        title: "Erro de conexão",
+        description: "Não foi possível calcular o frete. Tente novamente.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingQuote(false);
     }
+  };
+
+  const handleContinueToPayment = async () => {
+    if (!addressValid || !addressData || !selectedPlan) return;
+
+    // Se ainda não calculamos o frete, calcular primeiro
+    if (freight === null) {
+      await quote();
+      return;
+    }
+
+    // etapa 5: criar sessão do Stripe
+    console.log('Dados completos para pagamento:', {
+      plan: selectedPlan,
+      address: addressData,
+      freight: freight,
+      total: grandTotal
+    });
+    
+    toast({
+      title: "Próxima etapa",
+      description: "Na etapa 5 será implementada a integração com Stripe para pagamento.",
+    });
   };
 
   return (
@@ -120,6 +211,10 @@ export default function Home() {
       <TotalBar 
         selectedPlan={selectedPlan || undefined}
         addressValid={addressValid}
+        freight={freight}
+        grandTotal={grandTotal}
+        loading={loadingQuote}
+        freightMeta={freightMeta}
         onContinue={handleContinueToPayment}
       />
     </div>

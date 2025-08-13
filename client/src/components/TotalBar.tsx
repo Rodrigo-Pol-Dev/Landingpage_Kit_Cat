@@ -1,15 +1,32 @@
+import { Loader2, Truck, Clock } from 'lucide-react';
+
 interface TotalBarProps {
   selectedPlan?: { id: string; name: string; price: number };
   addressValid?: boolean;
+  freight?: number | null;
+  grandTotal?: number;
+  loading?: boolean;
+  freightMeta?: { provider: string; distanceKm: number; etaMin: number } | null;
   onContinue?: () => void;
 }
 
-export default function TotalBar({ selectedPlan, addressValid = false, onContinue }: TotalBarProps) {
+export default function TotalBar({ 
+  selectedPlan, 
+  addressValid = false, 
+  freight = null,
+  grandTotal,
+  loading = false,
+  freightMeta = null,
+  onContinue 
+}: TotalBarProps) {
   const handleContinueClick = () => {
     if (addressValid && onContinue) {
       onContinue();
     }
   };
+
+  const planPrice = selectedPlan?.price || 0;
+  const finalTotal = grandTotal !== undefined ? grandTotal : (freight !== null ? planPrice + freight : planPrice);
 
   return (
     <div className="fixed bottom-0 left-0 right-0 md:sticky md:bottom-auto bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 shadow-lg md:shadow-none z-50">
@@ -23,20 +40,53 @@ export default function TotalBar({ selectedPlan, addressValid = false, onContinu
                 <span className="font-semibold text-gray-900 dark:text-white" data-testid="text-selected-plan">
                   {selectedPlan ? selectedPlan.name : '—'}
                 </span>
+                {selectedPlan && (
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    R$ {selectedPlan.price.toFixed(2).replace('.', ',')}
+                  </span>
+                )}
               </div>
               
               <div>
                 <span className="text-gray-600 dark:text-gray-400 block">Frete:</span>
-                <span className="font-semibold text-gray-900 dark:text-white" data-testid="text-shipping">
-                  {/* etapa 4: calcular frete */}
-                  —
-                </span>
+                <div className="flex items-center gap-2">
+                  {loading ? (
+                    <div className="flex items-center gap-1">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      <span className="text-xs">calculando...</span>
+                    </div>
+                  ) : freight !== null ? (
+                    <span className="font-semibold text-gray-900 dark:text-white" data-testid="text-shipping">
+                      R$ {freight.toFixed(2).replace('.', ',')}
+                    </span>
+                  ) : (
+                    <span className="font-semibold text-gray-900 dark:text-white" data-testid="text-shipping">
+                      —
+                    </span>
+                  )}
+                </div>
+                {/* Metadata do frete */}
+                {freightMeta && !loading && (
+                  <div className="flex items-center gap-2 mt-1">
+                    <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+                      <Truck className="w-3 h-3" />
+                      <span>{freightMeta.distanceKm.toFixed(1)}km</span>
+                    </div>
+                    <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
+                      <Clock className="w-3 h-3" />
+                      <span>{freightMeta.etaMin}min</span>
+                    </div>
+                    <div className="text-xs text-blue-600 dark:text-blue-400">
+                      {freightMeta.provider === 'uber_flash' ? 'Uber Flash' : 'Entrega'}
+                    </div>
+                  </div>
+                )}
               </div>
               
               <div>
                 <span className="text-gray-600 dark:text-gray-400 block">Total:</span>
                 <span className="font-bold text-lg text-gray-900 dark:text-white" data-testid="text-total">
-                  {selectedPlan ? `R$ ${selectedPlan.price.toFixed(2).replace('.', ',')}` : '—'}
+                  R$ {finalTotal.toFixed(2).replace('.', ',')}
                 </span>
               </div>
             </div>
@@ -46,37 +96,49 @@ export default function TotalBar({ selectedPlan, addressValid = false, onContinu
           <div className="md:ml-6 relative group">
             <button
               onClick={handleContinueClick}
-              disabled={!selectedPlan || !addressValid}
-              aria-disabled={!selectedPlan || !addressValid}
+              disabled={!selectedPlan || !addressValid || loading}
+              aria-disabled={!selectedPlan || !addressValid || loading}
               className={`
                 w-full md:w-auto px-8 py-3 rounded-lg font-semibold text-sm transition-all duration-200
                 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none
-                ${(!selectedPlan || !addressValid)
+                flex items-center justify-center gap-2
+                ${(!selectedPlan || !addressValid || loading)
                   ? 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'
                   : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg hover:shadow-xl'
                 }
               `}
               data-testid="button-continue-payment"
               title={
-                !selectedPlan 
+                loading
+                  ? 'Calculando frete...'
+                  : !selectedPlan 
                   ? 'Selecione um plano primeiro'
                   : !addressValid 
                   ? 'Preencha os dados de envio'
-                  : 'Continuar para pagamento'
+                  : freight !== null
+                  ? 'Ir para pagamento'
+                  : 'Calcular frete'
               }
             >
-              {!selectedPlan 
+              {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+              {loading 
+                ? 'Calculando...'
+                : !selectedPlan 
                 ? 'Selecione um plano'
                 : !addressValid 
                 ? 'Preencha os dados de envio'
-                : 'Continuar para pagamento'
+                : freight !== null
+                ? 'Ir para pagamento'
+                : 'Calcular frete'
               }
             </button>
             
             {/* Tooltip para estado desabilitado */}
-            {(!selectedPlan || !addressValid) && (
-              <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-800 text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap">
-                {!selectedPlan 
+            {(!selectedPlan || !addressValid || loading) && (
+              <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-800 text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
+                {loading
+                  ? 'Calculando frete...'
+                  : !selectedPlan 
                   ? 'Selecione um plano primeiro'
                   : 'Preencha os dados de envio'
                 }
@@ -95,10 +157,14 @@ export default function TotalBar({ selectedPlan, addressValid = false, onContinu
             <div className={`w-2 h-2 rounded-full transition-colors duration-200 ${
               addressValid ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'
             }`}></div>
-            <div className="w-2 h-2 rounded-full bg-gray-300 dark:bg-gray-600"></div>
+            <div className={`w-2 h-2 rounded-full transition-colors duration-200 ${
+              freight !== null ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'
+            }`}></div>
           </div>
           <span className="text-xs text-gray-500 dark:text-gray-400">
-            {selectedPlan && addressValid ? '2 de 3' : selectedPlan ? '1 de 3' : '0 de 3'} etapas concluídas
+            {selectedPlan && addressValid && freight !== null ? '3 de 3' : 
+             selectedPlan && addressValid ? '2 de 3' : 
+             selectedPlan ? '1 de 3' : '0 de 3'} etapas concluídas
           </span>
         </div>
       </div>

@@ -3,6 +3,8 @@ import { createServer, type Server } from "http";
 import Stripe from "stripe";
 import { storage } from "./storage";
 import { validateServerEnv } from "../client/src/lib/env-validation";
+import { addressSchema } from "../client/src/lib/address";
+import { quoteDelivery } from "./delivery";
 
 // Validate environment variables on startup
 const env = validateServerEnv();
@@ -68,6 +70,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
       stripe_configured: !!stripe,
       timestamp: new Date().toISOString()
     });
+  });
+
+  // Shipping quote endpoint
+  app.post("/api/shipping/quote", async (req, res) => {
+    try {
+      const { address, plan } = req.body;
+
+      // Validar endereço com schema Zod
+      const validationResult = addressSchema.safeParse(address);
+      
+      if (!validationResult.success) {
+        return res.status(400).json({
+          ok: false,
+          code: 'INVALID_ADDRESS',
+          message: 'Dados de endereço inválidos',
+          errors: validationResult.error.errors
+        });
+      }
+
+      // Calcular frete
+      const quote = await quoteDelivery(validationResult.data);
+
+      // Retornar resultado
+      if (quote.ok) {
+        res.json({
+          ok: true,
+          provider: quote.provider,
+          distanceKm: quote.distanceKm,
+          etaMin: quote.etaMin,
+          price: quote.price,
+          currency: quote.currency
+        });
+      } else {
+        // Mapear códigos de erro para mensagens mais amigáveis
+        const statusCode = quote.code === 'OUT_OF_RADIUS' ? 400 : 500;
+        
+        res.status(statusCode).json({
+          ok: false,
+          code: quote.code,
+          message: quote.message
+        });
+      }
+
+    } catch (error) {
+      console.error('Erro na API de shipping:', error);
+      
+      res.status(500).json({
+        ok: false,
+        code: 'INTERNAL_ERROR',
+        message: 'Erro interno do servidor'
+      });
+    }
   });
 
   const httpServer = createServer(app);
