@@ -1,5 +1,5 @@
 import type { Coordinates } from '../../client/src/lib/geo';
-import { routeDistanceKm, isWithinRadius } from '../../client/src/lib/geo';
+import { isWithinRadius } from '../../client/src/lib/geo';
 import { priceByTable, estimateDeliveryTime, type FreightTable } from '../../client/src/lib/freight';
 
 export interface FallbackQuoteRequest {
@@ -16,12 +16,35 @@ export interface FallbackQuoteResponse {
 }
 
 /**
+ * Calcula distância usando fórmula de Haversine (linha reta aproximada)
+ */
+function calculateHaversineDistance(origin: Coordinates, destination: Coordinates): number {
+  const R = 6371; // Raio da Terra em km
+  const dLat = toRadians(destination.lat - origin.lat);
+  const dLng = toRadians(destination.lng - origin.lng);
+  
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(toRadians(origin.lat)) * Math.cos(toRadians(destination.lat)) *
+            Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  const distance = R * c;
+  
+  // Aplicar fator de correção para simular distância de rota (aproximadamente 1.3x da linha reta)
+  return Math.round(distance * 1.3 * 100) / 100;
+}
+
+function toRadians(degrees: number): number {
+  return degrees * (Math.PI / 180);
+}
+
+/**
  * Calcula frete usando sistema fallback baseado em distância
  */
 export async function quoteFallback(request: FallbackQuoteRequest): Promise<FallbackQuoteResponse> {
   try {
-    // Calcular distância da rota
-    const distanceKm = await routeDistanceKm(request.origin, request.destination);
+    // Calcular distância (usando Haversine como aproximação)
+    const distanceKm = calculateHaversineDistance(request.origin, request.destination);
 
     // Verificar se está dentro do raio de entrega
     if (!isWithinRadius(distanceKm, request.maxRadiusKm)) {

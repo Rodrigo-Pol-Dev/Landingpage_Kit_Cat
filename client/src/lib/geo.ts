@@ -74,7 +74,8 @@ export async function routeDistanceKm(
     const apiKey = import.meta.env.VITE_ORS_API_KEY;
     
     if (!apiKey) {
-      throw new Error('ORS_API_KEY não configurado');
+      console.warn('VITE_ORS_API_KEY não configurado, usando distância euclidiana');
+      return calculateHaversineDistance(origin, destination);
     }
 
     // OpenRouteService espera lng,lat (não lat,lng)
@@ -86,13 +87,15 @@ export async function routeDistanceKm(
     const response = await fetch(orsUrl);
 
     if (!response.ok) {
-      throw new Error(`OpenRouteService HTTP ${response.status}`);
+      console.warn(`OpenRouteService HTTP ${response.status}, usando fallback`);
+      return calculateHaversineDistance(origin, destination);
     }
 
     const data = await response.json();
 
     if (!data.features || data.features.length === 0) {
-      throw new Error('Nenhuma rota encontrada');
+      console.warn('Nenhuma rota encontrada, usando fallback');
+      return calculateHaversineDistance(origin, destination);
     }
 
     const route = data.features[0];
@@ -102,7 +105,7 @@ export async function routeDistanceKm(
     return distanceKm;
 
   } catch (error) {
-    console.error('Erro ao calcular rota:', error);
+    console.warn('Erro ao calcular rota, usando fallback:', error);
     // Fallback usando distância euclidiana aproximada
     return calculateHaversineDistance(origin, destination);
   }

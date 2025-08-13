@@ -28,6 +28,17 @@ export default function TotalBar({
   const planPrice = selectedPlan?.price || 0;
   const finalTotal = grandTotal !== undefined ? grandTotal : (freight !== null ? planPrice + freight : planPrice);
 
+  // Debug log
+  console.log('TotalBar props:', {
+    selectedPlan: selectedPlan?.name,
+    planPrice,
+    freight,
+    grandTotal,
+    finalTotal,
+    freightMeta,
+    loading
+  });
+
   return (
     <div className="fixed bottom-0 left-0 right-0 md:sticky md:bottom-auto bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 shadow-lg md:shadow-none z-50">
       <div className="container mx-auto px-4 py-4">
@@ -77,7 +88,7 @@ export default function TotalBar({
                       <span>{freightMeta.etaMin}min</span>
                     </div>
                     <div className="text-xs text-blue-600 dark:text-blue-400">
-                      {freightMeta.provider === 'uber_flash' ? 'Uber Flash' : 'Entrega'}
+                      {freightMeta.provider === 'uber_flash' ? 'Uber Flash' : 'Entrega Padrão'}
                     </div>
                   </div>
                 )}

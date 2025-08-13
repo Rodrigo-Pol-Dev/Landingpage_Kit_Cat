@@ -78,9 +78,18 @@ export default function Home() {
           etaMin: result.etaMin
         });
         
+        console.log('Frete calculado:', {
+          freight: result.price,
+          meta: {
+            provider: result.provider,
+            distanceKm: result.distanceKm,
+            etaMin: result.etaMin
+          }
+        });
+        
         toast({
           title: "Frete calculado!",
-          description: `${result.provider === 'uber_flash' ? 'Uber Flash' : 'Entrega'} • ${result.distanceKm.toFixed(1)}km • R$ ${result.price.toFixed(2).replace('.', ',')}`,
+          description: `${result.provider === 'uber_flash' ? 'Uber Flash' : 'Entrega Padrão'} • ${result.distanceKm.toFixed(1)}km • R$ ${result.price.toFixed(2).replace('.', ',')}`,
         });
       } else {
         const errorMessages: Record<string, string> = {
