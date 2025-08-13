@@ -41,11 +41,17 @@ export default function Home() {
   };
 
   const handleAddressValidChange = (isValid: boolean, data?: Address) => {
-    setAddressValid(isValid);
-    setAddressData(isValid ? (data ?? null) : null);
+    const newAddress = isValid ? (data ?? null) : null;
     
-    // Reset freight when address changes
-    if (freight !== null) {
+    // Só resetar frete se o endereço realmente mudou
+    const addressChanged = JSON.stringify(addressData) !== JSON.stringify(newAddress);
+    
+    setAddressValid(isValid);
+    setAddressData(newAddress);
+    
+    // Reset freight only if address actually changed and freight was calculated
+    if (addressChanged && freight !== null && freight !== undefined) {
+      console.log('Resetando frete devido a mudança real de endereço');
       setFreight(null);
       setFreightMeta(null);
     }
@@ -86,9 +92,14 @@ export default function Home() {
           meta: metaData
         });
         
-        // Forçar re-render após um pequeno delay
+        // Forçar re-render e log para debug
         setTimeout(() => {
-          console.log('Estado após update:', { freight, freightMeta });
+          console.log('Estado após setTimeout:', { 
+            freight: freightValue, 
+            freightMeta: metaData,
+            currentFreight: freight,
+            currentFreightMeta: freightMeta 
+          });
         }, 100);
         
         toast({

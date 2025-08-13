@@ -28,18 +28,20 @@ export default function TotalBar({
   const planPrice = selectedPlan?.price || 0;
   const finalTotal = grandTotal !== undefined ? grandTotal : (freight !== null ? planPrice + freight : planPrice);
 
-  // Debug log
-  console.log('TotalBar state:', {
-    selectedPlan: selectedPlan?.name,
-    planPrice,
-    freight,
-    grandTotal,
-    finalTotal,
-    freightMeta,
-    loading,
-    freightNotNull: freight !== null,
-    freightMetaExists: freightMeta !== null
-  });
+  // Debug log - só logar quando há mudanças importantes
+  if (freight !== null || freightMeta !== null || loading) {
+    console.log('TotalBar state IMPORTANT:', {
+      selectedPlan: selectedPlan?.name,
+      planPrice,
+      freight,
+      grandTotal,
+      finalTotal,
+      freightMeta,
+      loading,
+      freightNotNull: freight !== null,
+      freightMetaExists: freightMeta !== null
+    });
+  }
 
   return (
     <div className="fixed bottom-0 left-0 right-0 md:sticky md:bottom-auto bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 shadow-lg md:shadow-none z-50">
@@ -140,7 +142,7 @@ export default function TotalBar({
                 ? 'Selecione um plano'
                 : !addressValid 
                 ? 'Preencha os dados de envio'
-                : freight !== null
+                : (freight !== null && freight !== undefined)
                 ? 'Ir para pagamento'
                 : 'Calcular frete'
               }
