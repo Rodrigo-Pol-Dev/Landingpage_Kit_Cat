@@ -1,0 +1,178 @@
+Etapa 3: Formulário de Endereço (BR) + Validação
+Objetivo
+Adicionar um formulário de endereço (Brasil) na seção “AddressSection” da landing page, com validação via Zod, máscaras de CEP e telefone, autofill opcional por ViaCEP, e callback para o componente pai informar quando o endereço estiver válido. Habilitar o botão “Continuar para pagamento” na TotalBar apenas quando o formulário estiver válido.
+
+Faça
+Schemas e tipos (Zod)
+
+Criar src/lib/address.ts com:
+
+export const brStates = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'] as const;
+
+export const addressSchema = z.object({ name: z.string().min(2), phone: z.string().min(14), email: z.string().email().optional(), cep: z.string().regex(/^\d{5}-\d{3}$/,'CEP inválido'), street: z.string().min(2), number: z.string().min(1), complement: z.string().optional(), district: z.string().min(2), city: z.string().min(2), state: z.enum(brStates), reference: z.string().optional(), });
+
+export type Address = z.infer<typeof addressSchema>;
+
+Atualizar AddressSection para renderizar o formulário
+
+Editar src/components/AddressSection.tsx (ou criar do zero, mantendo a lógica de revelar após plano selecionado):
+
+AddressSection deve receber props:
+
+ts
+Copiar
+Editar
+type Props = {
+  visible: boolean;
+  onValidChange?: (isValid: boolean, data?: Address) => void;
+  defaultValues?: Partial<Address>;
+}
+Renderizar o formulário com campos (ordem sugerida):
+
+Nome completo (name)
+
+Telefone (phone) — máscara (99) 99999-9999
+
+E-mail (opcional) (email)
+
+CEP (cep) — máscara 00000-000 + botão “Buscar CEP”
+
+Rua (street)
+
+Número (number)
+
+Complemento (opcional) (complement)
+
+Bairro (district)
+
+Cidade (city)
+
+UF (state) — select usando brStates
+
+Referência (opcional) (reference)
+
+Estilo com Tailwind (mobile-first), rótulos legíveis e mensagens de erro abaixo dos inputs.
+
+Validação em tempo real: a cada onChange, validar com Zod (debounce leve 150ms) e:
+
+Se válido → onValidChange(true, parsedData)
+
+Se inválido → onValidChange(false)
+
+Persistência local: salvar o objeto em localStorage (lp_address_draft) a cada mudança; carregar no useEffect inicial.
+
+Autofill ViaCEP (opcional, não bloquear UI):
+
+Ao clicar em “Buscar CEP” (ou quando o CEP atingir 9 caracteres), consultar https://viacep.com.br/ws/${cepSemHifen}/json/.
+
+Se retornar sucesso, preencher street, district, city, state (mapear uf).
+
+Em caso de erro, exibir aviso discreto.
+
+Transição/colapso suave quando visible for true (já existia da etapa 2, manter).
+
+Máscaras simples (sem libs)
+
+Criar utilidades em src/lib/masks.ts:
+
+export const maskCEP = (v:string) => v.replace(/\D/g,'').slice(0,8).replace(/(\d{5})(\d{1,3})/,'$1-$2');
+
+export const maskPhoneBR = (v:string) => { const n=v.replace(/\D/g,'').slice(0,11); if(n.length<=10) return n.replace(/(\d{2})(\d{4})(\d{0,4})/,'($1) $2-$3'); return n.replace(/(\d{2})(\d{5})(\d{0,4})/,'($1) $2-$3'); }
+
+Aplicar nas onChange dos inputs correspondentes.
+
+Atualizar TotalBar para habilitar o botão
+
+Editar src/components/TotalBar.tsx para receber:
+
+ts
+Copiar
+Editar
+type Props = {
+  selectedPlan?: { id:string; name:string; price:number };
+  addressValid?: boolean;
+  onContinue?: () => void;
+}
+Exibir Plano selecionado e manter Frete: — e Total: — como placeholders.
+
+Botão “Continuar para pagamento”:
+
+disabled={!addressValid}
+
+aria-disabled={!addressValid}
+
+Tooltip/texto “Preencha os dados de envio” quando desabilitado.
+
+Orquestração em src/app/page.tsx
+
+Manter selectedPlan da etapa 2.
+
+Criar const [addressValid, setAddressValid] = useState(false);
+
+Criar const [addressData, setAddressData] = useState<Address | null>(null);
+
+Passar para AddressSection:
+
+tsx
+Copiar
+Editar
+<AddressSection
+  visible={!!selectedPlan}
+  onValidChange={(ok, data) => { setAddressValid(ok); setAddressData(ok ? (data ?? null) : null); }}
+/>
+Passar para TotalBar:
+
+tsx
+Copiar
+Editar
+<TotalBar
+  selectedPlan={selectedPlan || undefined}
+  addressValid={addressValid}
+  onContinue={() => console.log('Endereço válido:', addressData)}
+/>
+Ainda não navegar; apenas console.log com o payload (vamos usar isso na próxima etapa para calcular frete).
+
+Acessibilidade e UX
+
+Labels associados por htmlFor/id.
+
+Campos com aria-invalid quando houver erro e aria-describedby apontando para o elemento de erro.
+
+Botão “Buscar CEP” com aria-live="polite" para mensagens (“Endereço encontrado”, “CEP não localizado”, etc.).
+
+Critérios de Aceite
+AddressSection exibe o formulário quando um plano é selecionado.
+
+Validação Zod impede continuar até todos os campos obrigatórios estarem corretos.
+
+Máscaras aplicadas em CEP e telefone.
+
+ViaCEP preenche rua/bairro/cidade/UF quando CEP é válido (se falhar, não quebra o formulário).
+
+Persistência local: ao recarregar a página, o draft volta preenchido.
+
+Botão “Continuar para pagamento” na TotalBar fica habilitado somente quando o formulário está válido e, ao clicar, faz console.log com o objeto de endereço.
+
+Arquivos esperados/alterados
+src/lib/address.ts (novo)
+
+src/lib/masks.ts (novo)
+
+src/components/AddressSection.tsx (alterado para formulário)
+
+src/components/TotalBar.tsx (alterado para receber addressValid)
+
+src/app/page.tsx (orquestração)
+
+Observações
+Nada de integração de frete/Stripe aqui. (Próxima etapa.)
+
+Manter código limpo e comentado com marcadores:
+
+// etapa 4: calcular frete
+
+// etapa 5: criar sessão do Stripe
+
+Evitar dependências novas além do que já temos (usar utilidades próprias para máscara).
+
+Quando concluir e o botão “Continuar para pagamento” habilitar apenas com o endereço válido

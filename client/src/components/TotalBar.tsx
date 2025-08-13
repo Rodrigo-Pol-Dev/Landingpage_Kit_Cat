@@ -1,11 +1,16 @@
-import type { Plan } from './PriceSelector';
-
 interface TotalBarProps {
-  selectedPlan?: Plan;
-  hasAddress?: boolean;
+  selectedPlan?: { id: string; name: string; price: number };
+  addressValid?: boolean;
+  onContinue?: () => void;
 }
 
-export default function TotalBar({ selectedPlan, hasAddress = false }: TotalBarProps) {
+export default function TotalBar({ selectedPlan, addressValid = false, onContinue }: TotalBarProps) {
+  const handleContinueClick = () => {
+    if (addressValid && onContinue) {
+      onContinue();
+    }
+  };
+
   return (
     <div className="fixed bottom-0 left-0 right-0 md:sticky md:bottom-auto bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 shadow-lg md:shadow-none z-50">
       <div className="container mx-auto px-4 py-4">
@@ -23,7 +28,7 @@ export default function TotalBar({ selectedPlan, hasAddress = false }: TotalBarP
               <div>
                 <span className="text-gray-600 dark:text-gray-400 block">Frete:</span>
                 <span className="font-semibold text-gray-900 dark:text-white" data-testid="text-shipping">
-                  {/* etapa 4: integrar frete */}
+                  {/* etapa 4: calcular frete */}
                   —
                 </span>
               </div>
@@ -38,27 +43,46 @@ export default function TotalBar({ selectedPlan, hasAddress = false }: TotalBarP
           </div>
 
           {/* Botão de continuar */}
-          <div className="md:ml-6">
+          <div className="md:ml-6 relative group">
             <button
-              disabled={!selectedPlan || !hasAddress}
-              aria-disabled={!selectedPlan || !hasAddress}
+              onClick={handleContinueClick}
+              disabled={!selectedPlan || !addressValid}
+              aria-disabled={!selectedPlan || !addressValid}
               className={`
                 w-full md:w-auto px-8 py-3 rounded-lg font-semibold text-sm transition-all duration-200
                 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none
-                ${(!selectedPlan || !hasAddress)
+                ${(!selectedPlan || !addressValid)
                   ? 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'
                   : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg hover:shadow-xl'
                 }
               `}
               data-testid="button-continue-payment"
+              title={
+                !selectedPlan 
+                  ? 'Selecione um plano primeiro'
+                  : !addressValid 
+                  ? 'Preencha os dados de envio'
+                  : 'Continuar para pagamento'
+              }
             >
               {!selectedPlan 
                 ? 'Selecione um plano'
-                : !hasAddress 
-                ? 'Preencha o endereço'
+                : !addressValid 
+                ? 'Preencha os dados de envio'
                 : 'Continuar para pagamento'
               }
             </button>
+            
+            {/* Tooltip para estado desabilitado */}
+            {(!selectedPlan || !addressValid) && (
+              <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-800 text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap">
+                {!selectedPlan 
+                  ? 'Selecione um plano primeiro'
+                  : 'Preencha os dados de envio'
+                }
+                <div className="absolute top-full left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-800 dark:border-t-gray-200"></div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -69,12 +93,12 @@ export default function TotalBar({ selectedPlan, hasAddress = false }: TotalBarP
               selectedPlan ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'
             }`}></div>
             <div className={`w-2 h-2 rounded-full transition-colors duration-200 ${
-              hasAddress ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'
+              addressValid ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-600'
             }`}></div>
             <div className="w-2 h-2 rounded-full bg-gray-300 dark:bg-gray-600"></div>
           </div>
           <span className="text-xs text-gray-500 dark:text-gray-400">
-            {selectedPlan && hasAddress ? '2 de 3' : selectedPlan ? '1 de 3' : '0 de 3'} etapas concluídas
+            {selectedPlan && addressValid ? '2 de 3' : selectedPlan ? '1 de 3' : '0 de 3'} etapas concluídas
           </span>
         </div>
       </div>

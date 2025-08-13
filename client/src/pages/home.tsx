@@ -6,10 +6,13 @@ import Hero from "@/components/Hero";
 import PriceSelector, { type Plan } from "@/components/PriceSelector";
 import AddressSection from "@/components/AddressSection";
 import TotalBar from "@/components/TotalBar";
+import type { Address } from "@/lib/address";
 
 export default function Home() {
   const { theme, toggleTheme } = useTheme();
   const [selectedPlan, setSelectedPlan] = useState<Plan>();
+  const [addressValid, setAddressValid] = useState(false);
+  const [addressData, setAddressData] = useState<Address | null>(null);
   const addressSectionRef = useRef<HTMLDivElement>(null);
 
   const handlePlanSelect = (plan: Plan) => {
@@ -24,6 +27,18 @@ export default function Home() {
         });
       }
     }, 100);
+  };
+
+  const handleAddressValidChange = (isValid: boolean, data?: Address) => {
+    setAddressValid(isValid);
+    setAddressData(isValid ? (data ?? null) : null);
+  };
+
+  const handleContinueToPayment = () => {
+    if (addressValid && addressData) {
+      console.log('Endereço válido:', addressData);
+      // etapa 5: criar sessão do Stripe
+    }
   };
 
   return (
@@ -91,12 +106,11 @@ export default function Home() {
         />
 
         {/* Address Section (visível apenas quando plano selecionado) */}
-        {selectedPlan && (
-          <AddressSection 
-            ref={addressSectionRef}
-            selectedPlan={selectedPlan}
-          />
-        )}
+        <AddressSection 
+          ref={addressSectionRef}
+          visible={!!selectedPlan}
+          onValidChange={handleAddressValidChange}
+        />
 
         {/* Espaçamento extra para mobile devido à barra fixa */}
         <div className="h-16 md:hidden"></div>
@@ -104,8 +118,9 @@ export default function Home() {
 
       {/* Total Bar - sempre visível */}
       <TotalBar 
-        selectedPlan={selectedPlan}
-        hasAddress={false} // Será true na etapa 3
+        selectedPlan={selectedPlan || undefined}
+        addressValid={addressValid}
+        onContinue={handleContinueToPayment}
       />
     </div>
   );
