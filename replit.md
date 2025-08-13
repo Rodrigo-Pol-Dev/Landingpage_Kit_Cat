@@ -1,6 +1,6 @@
 # Overview
 
-This is a full-stack web application built with React and Express.js that features a modern UI component library using shadcn/ui. The application includes Stripe payment integration capabilities and uses PostgreSQL with Drizzle ORM for data persistence. It's designed as a starter template for building scalable web applications with payment processing functionality.
+This is a full-stack web application built with React and Express.js featuring a modern landing page with payment processing capabilities. The application uses shadcn/ui components with a mobile-first responsive design, Stripe integration for payments, and includes a multi-step checkout flow. It's designed as a complete digital solutions platform with plan selection, address collection, and payment processing.
 
 # User Preferences
 
@@ -21,7 +21,7 @@ The frontend is built with React 18 using TypeScript and follows a component-bas
 - **Build Tool**: Vite for fast development and optimized production builds
 - **Theme System**: Custom theme provider supporting light/dark modes with CSS variables
 
-The application uses a monorepo structure with the client code in the `client/` directory. Components are organized into UI components (`components/ui/`) and page components (`pages/`).
+The application uses a monorepo structure with the client code in the `client/` directory. Components are organized into UI components (`components/ui/`) and custom landing page components (`components/`) with page components (`pages/`). The main landing page features a multi-step checkout flow with Hero, PriceSelector, AddressSection, and TotalBar components.
 
 ## Backend Architecture
 
@@ -62,6 +62,23 @@ The application includes a basic user management system:
 - **Environment Management**: Separate client and server environment validation
 - **Database Migrations**: Drizzle Kit for schema changes
 - **Hot Reloading**: Full-stack hot reloading in development
+
+# Recent Changes (Etapa 2 - Landing Page UI)
+
+## Landing Page Implementation (Completed)
+- **Date**: August 13, 2025
+- **Implementation**: Mobile-first responsive landing page with multi-step checkout flow
+- **Components Created**:
+  - `Hero.tsx`: Main hero section with title, subtitle, and trust badges
+  - `PriceSelector.tsx`: Interactive plan selection with Básico, Plus (highlighted), and Pro options
+  - `AddressSection.tsx`: Collapsible address form section (placeholder for etapa 3)
+  - `TotalBar.tsx`: Fixed bottom bar on mobile showing selected plan and total
+- **Features**:
+  - Plan selection triggers smooth scroll to address section
+  - Mobile-first responsive design with Tailwind CSS
+  - Accessibility features (ARIA attributes, keyboard navigation)
+  - Visual feedback for selected plans and progress tracking
+  - Stripe integration preparation for payment processing
 
 # External Dependencies
 

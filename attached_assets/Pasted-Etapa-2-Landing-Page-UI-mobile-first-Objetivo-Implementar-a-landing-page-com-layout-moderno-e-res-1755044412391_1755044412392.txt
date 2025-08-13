@@ -1,0 +1,75 @@
+Etapa 2 (Landing Page UI, mobile-first)
+Objetivo
+Implementar a landing page com layout moderno e responsivo, priorizando mobile. Sem chamadas externas. Apenas estados locais e placeholders.
+
+Tarefas
+
+Criar componentes em src/components:
+
+Hero.tsx — título forte, subtítulo curto e espaço p/ 3 trust badges (placeholders).
+
+PriceSelector.tsx — 3 cards: Básico, Plus (destacado), Pro. Ao clicar em um card, chamar onSelect(plan) com { id: 'basico'|'plus'|'pro', name: string, price: number }.
+
+AddressSection.tsx — container colapsado por padrão; aparece com transição quando um plano for selecionado. Por enquanto, renderize apenas o texto “Formulário de endereço entra aqui (etapa 3)”.
+
+TotalBar.tsx — barra fixa no mobile (fixed bottom-0 left-0 right-0, md:sticky md:bottom-auto) mostrando Plano selecionado, Frete: —, Total: — e botão “Continuar para pagamento” desabilitado com aria-disabled.
+
+Orquestrar em src/app/page.tsx:
+
+Estado local selectedPlan (useState) para refletir o plano escolhido.
+
+Renderizar Hero, PriceSelector, AddressSection (visível só se selectedPlan) e TotalBar (sempre visível, mas com valores —).
+
+Ao selecionar um plano no PriceSelector, fazer scroll suave até AddressSection (use ref + scrollIntoView({behavior:'smooth'})).
+
+Estilo (Tailwind):
+
+Mobile-first, cards empilhados no mobile e grid grid-cols-3 gap-6 no desktop.
+
+Cards: rounded-2xl shadow-lg p-5 transition hover:-translate-y-0.5 e foco acessível (focus-visible:ring-2).
+
+Destaque do Plus com ring-2.
+
+Tipografia clara (hero com text-3xl md:text-5xl), contraste AA.
+
+Espaçamento generoso e seções com container mx-auto px-4.
+
+Acessibilidade:
+
+role="button" nos cards + tabIndex=0 + aria-pressed={isSelected}.
+
+Botão “Continuar” com disabled + aria-disabled quando não houver endereço (vamos habilitar na etapa 3).
+
+Limpeza:
+
+Manter o “Ambiente pronto” como aviso discreto ou remover.
+
+Nada de APIs (frete/Stripe) nesta etapa.
+
+Critérios de aceite
+
+Clicar em um plano → AddressSection aparece com transição e a página faz scroll até lá.
+
+TotalBar mostra nome/preço do plano; Frete e Total permanecem “—”.
+
+Layout fica bonito em mobile (≈375px) e organizado em desktop.
+
+Botão “Continuar para pagamento” permanece desabilitado.
+
+Arquivos esperados
+
+src/components/Hero.tsx
+
+src/components/PriceSelector.tsx
+
+src/components/AddressSection.tsx
+
+src/components/TotalBar.tsx
+
+src/app/page.tsx (usando os componentes)
+
+Observações
+
+Código comentado com marcadores: // etapa 3: inserir formulário de endereço e // etapa 4: integrar frete.
+
+Sem dependências novas.
