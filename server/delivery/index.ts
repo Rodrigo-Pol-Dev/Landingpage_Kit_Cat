@@ -1,88 +1,103 @@
 import type { Address } from '../../client/src/lib/address';
 import type { FreightResult } from '../../client/src/lib/freight';
-
-interface PlatformQuoteResponse {
-  provider: 'uber_flash' | 'fallback';
-  distanceKm: number;
-  etaMin: number;
-  price: number;
-}
-
-/**
- * Integração com a API da plataforma de entrega
- * TODO: Substituir por chamada real para a API da plataforma de entrega
- */
-async function quoteDeliveryPlatform(address: Address): Promise<PlatformQuoteResponse> {
-  // Simulação temporária até integrar com a API real
-  // Esta simulação deve ser substituída pela chamada real para a API da plataforma
-  
-  try {
-    // Simular variação baseada no CEP para demonstrar
-    const cepNumber = parseInt(address.cep.replace('-', '').substring(0, 5));
-    const baseDistance = 2 + (cepNumber % 10); // 2-12 km
-    const basePrice = 12.90 + (baseDistance * 1.80);
-    const estimatedTime = Math.max(15, baseDistance * 3);
-    
-    // Simular área de cobertura limitada
-    if (baseDistance > 15) {
-      throw new Error('OUT_OF_RADIUS: Endereço fora da área de cobertura');
-    }
-    
-    // Simular delay de rede
-    await new Promise(resolve => setTimeout(resolve, 800));
-    
-    return {
-      provider: Math.random() > 0.7 ? 'uber_flash' : 'fallback',
-      distanceKm: Math.round(baseDistance * 100) / 100,
-      etaMin: Math.round(estimatedTime),
-      price: Math.round(basePrice * 100) / 100
-    };
-    
-  } catch (error) {
-    console.error('Erro na simulação da plataforma:', error);
-    throw error;
-  }
-}
+import { geocodeAddress } from '../../client/src/lib/geo';
+import { quoteUberFlash, isUberConfigured } from './uberFlash';
+import { 
+  quoteFallback, 
+  getFreightTableFromEnv, 
+  getWarehouseCoordinatesFromEnv,
+  getDeliveryRadiusFromEnv 
+} from './fallback';
 
 /**
  * Função principal para cotação de entrega
- * Usa a API da plataforma de entrega externa
+ * Tenta Uber Flash primeiro, depois usa fallback baseado em distância
  */
 export async function quoteDelivery(address: Address): Promise<FreightResult> {
   try {
-    // Chamar API da plataforma de entrega
-    const quote = await quoteDeliveryPlatform(address);
+    // 1. Geocodificar endereço de destino
+    const destination = await geocodeAddress(address);
     
-    return {
-      ok: true,
-      provider: quote.provider,
-      distanceKm: quote.distanceKm,
-      etaMin: quote.etaMin,
-      price: quote.price,
-      currency: 'BRL'
-    };
+    if (!destination) {
+      return {
+        ok: false,
+        code: 'GEOCODING_FAILED',
+        message: 'Não foi possível localizar o endereço informado'
+      };
+    }
 
-  } catch (error) {
-    console.error('Erro na cotação de entrega:', error);
+    // 2. Obter coordenadas do armazém (origem)
+    const origin = getWarehouseCoordinatesFromEnv();
     
-    if (error instanceof Error) {
-      // Mapear erros específicos da plataforma
-      if (error.message.includes('OUT_OF_RADIUS')) {
+    if (!origin) {
+      return {
+        ok: false,
+        code: 'UNAVAILABLE',
+        message: 'Configuração de origem não encontrada'
+      };
+    }
+
+    // 3. Tentar Uber Flash se configurado
+    if (isUberConfigured()) {
+      try {
+        const uberQuote = await quoteUberFlash({ origin, destination });
+        
+        return {
+          ok: true,
+          provider: 'uber_flash',
+          distanceKm: uberQuote.distanceKm,
+          etaMin: uberQuote.etaMin,
+          price: uberQuote.price,
+          currency: 'BRL'
+        };
+        
+      } catch (error) {
+        console.warn('Uber Flash falhou, usando fallback:', error);
+        // Continua para o fallback
+      }
+    }
+
+    // 4. Usar sistema fallback
+    const freightTable = getFreightTableFromEnv();
+    const maxRadiusKm = getDeliveryRadiusFromEnv();
+
+    try {
+      const fallbackQuote = await quoteFallback({
+        origin,
+        destination,
+        table: freightTable,
+        maxRadiusKm
+      });
+
+      return {
+        ok: true,
+        provider: 'fallback',
+        distanceKm: fallbackQuote.distanceKm,
+        etaMin: fallbackQuote.etaMin,
+        price: fallbackQuote.price,
+        currency: 'BRL'
+      };
+
+    } catch (error) {
+      console.error('Fallback de frete falhou:', error);
+
+      if (error instanceof Error && error.message === 'OUT_OF_RADIUS') {
         return {
           ok: false,
           code: 'OUT_OF_RADIUS',
-          message: 'Endereço fora da área de entrega'
+          message: `Endereço fora da área de entrega de ${maxRadiusKm} km`
         };
       }
-      
-      if (error.message.includes('INVALID_ADDRESS')) {
-        return {
-          ok: false,
-          code: 'GEOCODING_FAILED',
-          message: 'Endereço não localizado pela plataforma de entrega'
-        };
-      }
+
+      return {
+        ok: false,
+        code: 'ROUTE_CALCULATION_FAILED',
+        message: 'Não foi possível calcular a rota de entrega'
+      };
     }
+
+  } catch (error) {
+    console.error('Erro geral na cotação de entrega:', error);
     
     return {
       ok: false,
@@ -97,14 +112,16 @@ export async function quoteDelivery(address: Address): Promise<FreightResult> {
  * Útil para health checks
  */
 export function isDeliveryServiceHealthy(): boolean {
-  // Com API externa, assumimos que está sempre disponível
-  // Pode ser melhorado com ping na API real
-  return true;
+  const origin = getWarehouseCoordinatesFromEnv();
+  return !!origin;
 }
 
 /**
  * Obter informações do provedor ativo
  */
 export function getActiveProvider(): string {
-  return 'delivery_platform';
+  if (isUberConfigured()) {
+    return 'uber_flash';
+  }
+  return 'fallback';
 }
